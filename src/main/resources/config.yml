@@ -1,0 +1,41 @@
+# WavesRanks settings. Edit and run /ranks reload to apply.
+
+# Max players allowed in the S tier (normally the Top 3).
+# 0 or a negative number = unlimited.
+s-tier-max: 3
+
+# LuckPerms tier tag integration (needs the LuckPerms plugin installed).
+# Each tier gets its own group (tier_s, tier_high_a, ... ) with a coloured
+# [Tier] tag so chat/nametag plugins show it next to the player's name.
+luckperms:
+  enabled: true
+  # "prefix" puts the tag before the name, "suffix" puts it after.
+  mode: prefix
+  # LuckPerms priority so the tier tag beats normal rank tags.
+  priority: 1000
+  # {hex} = tier hex colour without #, {tier} = tier display name.
+  prefix-format: "&#{hex}[{tier}] &r"
+  suffix-format: " &r&#{hex}[{tier}]"
+
+gui:
+  title: '<dark_gray>Waves SMP <gray>- <white>Tierlist'
+
+messages:
+  prefix: '<dark_gray>[<gold>WavesRanks</gold>]<gray> '
+  list-header: '<gradient:#9d7bff:#58c96a><bold>Waves SMP Tierlist</bold></gradient>'
+  list-footer: ''
+  no-players: '<gray>-'
+  set-success: '<gray>Added <white>{player}</white> to {tier}<gray>.'
+  set-moved: '<gray>Moved <white>{player}</white> from {old_tier}<gray> to {tier}<gray>.'
+  set-s-tier-full: '<red>S tier is full ({max} players). <gray>Remove someone first or raise s-tier-max.'
+  removed: '<gray>Removed <white>{player}</white> from {tier}<gray>.'
+  not-on-list: '<yellow>{player} <gray>is not on the tierlist.'
+  unknown-tier: '<red>Unknown tier: <yellow>{input}</yellow><red>. Valid tiers: <gray>{tiers}'
+  invalid-player: '<red>Invalid player name: <yellow>{input}</yellow><red>. Use 1-16 letters, numbers or underscores.'
+  reloaded: '<gray>Reloaded config and tierlist.'
+  player-only: '<red>This can only be used by a player.'
+  no-permission: '<red>You do not have permission to do that.'
+  gui:
+    prev-page: '<gray>Previous page'
+    next-page: '<gray>Next page'
+    page: '<white>Page <bold>{page}</bold><gray>/<bold>{pages}</bold>'

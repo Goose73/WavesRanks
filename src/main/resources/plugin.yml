@@ -1,0 +1,21 @@
+name: WavesRanks
+version: '${version}'
+main: dev.goose73.wavesranks.WavesRanksPlugin
+api-version: '1.21'
+description: Waves SMP tierlist - view and manage the player tier list in game.
+authors: [Goose73]
+softdepend: [LuckPerms]
+
+commands:
+  ranks:
+    description: View or manage the Waves SMP tierlist.
+    usage: /ranks [chat|set <player> <tier>|remove <player>|reload]
+    aliases: [tierlist]
+
+permissions:
+  wavesranks.view:
+    description: Allows viewing the tierlist.
+    default: true
+  wavesranks.admin:
+    description: Allows editing the tierlist.
+    default: op

@@ -1,0 +1,16 @@
+# Waves SMP tierlist. Edit this file then run /ranks reload, or use
+# /ranks set <player> <tier> and /ranks remove <player>.
+tiers:
+  S: []
+  High A: []
+  Low A: []
+  High B: []
+  Low B: []
+  High C: []
+  Low C: []
+  High D: []
+  Low D: []
+  High E: []
+  Low E: []
+  High F: []
+  Low F: []

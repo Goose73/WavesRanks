@@ -1,0 +1,17 @@
+# gradle
+.gradle/
+build/
+bin/
+
+# local test server
+server/
+
+# logs and test output
+smoke-console.log
+smoke-stderr.log
+test-shots/
+tools/preview/cache/
+
+# handover stuff for sending to the server owner
+dist/
+HANDOVER-MS.md

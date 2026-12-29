@@ -1,0 +1,48 @@
+plugins {
+    id 'java'
+}
+
+group = 'dev.goose73'
+version = '1.0.0'
+base { archivesName = 'WavesRanks' }
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+}
+
+dependencies {
+    compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
+    compileOnly 'net.luckperms:api:5.5'
+    testImplementation 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
+    testImplementation 'net.luckperms:api:5.5'
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    filesMatching('plugin.yml') { expand([version: project.version]) }
+}
+
+test {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'skipped', 'failed' }
+}
+
+// Copies the built jar into the local test server's plugins folder.
+tasks.register('copyToServer', Copy) {
+    dependsOn tasks.named('jar')
+    from tasks.named('jar').flatMap { it.archiveFile }
+    into "${projectDir}/server/plugins"
+    rename { "WavesRanks-${project.version}.jar" }
+}
+
+tasks.named('build') { dependsOn tasks.named('copyToServer') }
