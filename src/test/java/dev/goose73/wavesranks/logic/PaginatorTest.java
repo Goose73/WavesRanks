@@ -15,7 +15,7 @@ class PaginatorTest {
         assertEquals(1, Paginator.pageCount(1));
         assertEquals(1, Paginator.pageCount(5));
         assertEquals(2, Paginator.pageCount(6));
-        assertEquals(3, Paginator.pageCount(13)); // the default tier list
+        assertEquals(3, Paginator.pageCount(12)); // the default tier list (12 tiers)
     }
 
     @Test

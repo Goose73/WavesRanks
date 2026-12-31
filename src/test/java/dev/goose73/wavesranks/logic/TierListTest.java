@@ -2,6 +2,7 @@ package dev.goose73.wavesranks.logic;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -58,7 +59,7 @@ class TierListTest {
     void playerLivesInExactlyOneTier() {
         TierList list = new TierList();
         list.set("Bob", Tier.HIGH_B);
-        list.set("bob", Tier.LOW_E); // same player, different case
+        list.set("bob", Tier.SUB_F); // same player, different case
 
         int rowsWithBob = 0;
         for (TierRow row : list.rows()) {
@@ -67,7 +68,7 @@ class TierListTest {
             }
         }
         assertEquals(1, rowsWithBob);
-        assertEquals("Low E", list.tierOf("BOB"));
+        assertEquals("Sub F", list.tierOf("BOB"));
         assertEquals(1, list.allPlayers().size());
     }
 
@@ -126,15 +127,109 @@ class TierListTest {
     void rowsExposeOrderedDataForRendering() {
         TierList list = new TierList();
         list.set("Top", Tier.S);
-        list.set("Bottom", Tier.LOW_F);
+        list.set("Bottom", Tier.SUB_F);
 
         List<TierRow> rows = list.rows();
-        assertEquals(13, rows.size());
+        assertEquals(12, rows.size());
         assertEquals(Tier.S, rows.get(0).tier());
         assertEquals("S", rows.get(0).name());
-        assertEquals("Low F", rows.get(12).name());
+        assertEquals("Low F", rows.get(10).name());
+        assertEquals("Sub F", rows.get(11).name());
+        assertEquals(Tier.SUB_F, rows.get(11).tier());
         assertEquals(List.of("Top"), rows.get(0).players());
-        assertEquals(1, rows.get(12).size());
+        assertEquals(List.of("Bottom"), rows.get(11).players());
+        assertEquals(1, rows.get(11).size());
+    }
+
+    @Test
+    void subFTierCanBeSetAndMovedTo() {
+        TierList list = new TierList();
+        assertNull(list.set("Notch", Tier.SUB_F));
+        assertEquals("Sub F", list.tierOf("Notch"));
+        assertEquals(List.of("Notch"), list.players(Tier.SUB_F));
+        assertEquals(1, list.allPlayers().size());
+    }
+
+    @Test
+    void movingFromHighFToSubF() {
+        TierList list = new TierList();
+        list.set("Notch", Tier.HIGH_F);
+
+        assertEquals("High F", list.set("Notch", Tier.SUB_F));
+        assertEquals("Sub F", list.tierOf("notch"));
+        assertEquals(List.of(), list.players(Tier.HIGH_F));
+        assertEquals(List.of("Notch"), list.players(Tier.SUB_F));
+        assertEquals(1, list.allPlayers().size());
+    }
+
+    @Test
+    void onlyTheSCapIsAffectedByAddingSubF() {
+        TierList list = new TierList();
+        list.set("P1", Tier.S);
+        list.set("P2", Tier.S);
+        list.set("P3", Tier.S); // S is full at 3
+
+        // S cap behaviour is unchanged
+        assertFalse(list.canSet("P4", Tier.S, 3));
+        assertTrue(list.isFull(Tier.S, 3));
+
+        // every other tier (including the new Sub F) is never capped
+        assertTrue(list.canSet("P4", Tier.SUB_F, 3));
+        assertFalse(list.isFull(Tier.SUB_F, 3));
+        assertTrue(list.canSet("P4", Tier.LOW_F, 0));
+    }
+
+    @Test
+    void isRemovedLegacyTierNameRecognisesTheOldETiersOnly() {
+        assertTrue(TierList.isRemovedLegacyTierName("High E"));
+        assertTrue(TierList.isRemovedLegacyTierName("Low E"));
+        assertTrue(TierList.isRemovedLegacyTierName("high_e"));
+        assertTrue(TierList.isRemovedLegacyTierName("low e"));
+
+        assertFalse(TierList.isRemovedLegacyTierName("High F"));
+        assertFalse(TierList.isRemovedLegacyTierName("Sub F"));
+        assertFalse(TierList.isRemovedLegacyTierName("High E2"));
+        assertFalse(TierList.isRemovedLegacyTierName(null));
+    }
+
+    @Test
+    void removeEmptyLegacyRowsDropsOnlyEmptyCustomRowsNamedLikeOldETiers() {
+        // A v1.0.0 file: "High E" still has a player, "Low E" is empty, and an
+        // unrelated empty custom row must never be dropped.
+        Map<Object, Object> file = new LinkedHashMap<>();
+        file.put("High E", List.of("X"));
+        file.put("Low E", List.of());
+        file.put("Unranked", List.of());
+        TierList list = TierList.fromSectionMap(file).list();
+
+        assertEquals(15, list.rows().size()); // 12 known + 3 custom
+        assertEquals(2, list.removedLegacyRows().size());
+        assertEquals(List.of("High E", "Low E"),
+                list.removedLegacyRows().stream().map(TierRow::name).toList());
+
+        // only the empty legacy row goes
+        assertEquals(1, list.removeEmptyLegacyRows());
+        assertEquals(14, list.rows().size());
+        assertEquals(1, list.removedLegacyRows().size());
+        assertEquals(List.of("X"), list.rowOf("X").players());
+        assertEquals("High E", list.tierOf("X"));
+
+        // the empty non-legacy custom row survives
+        boolean unrankedKept = false;
+        for (TierRow row : list.rows()) {
+            if (row.name().equals("Unranked")) {
+                unrankedKept = row.size() == 0;
+            }
+        }
+        assertTrue(unrankedKept);
+
+        // once its last player leaves, the legacy row goes too
+        assertEquals("High E", list.remove("X"));
+        assertEquals(1, list.removeEmptyLegacyRows());
+        assertEquals(13, list.rows().size());
+
+        // nothing left to drop
+        assertEquals(0, list.removeEmptyLegacyRows());
     }
 
     @Test

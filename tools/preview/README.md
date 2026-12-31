@@ -40,15 +40,15 @@ tiers:
 
 * Missing tiers are treated as empty, unknown tier keys are ignored.
 * Duplicate player names are only kept once (case-insensitive, first one wins).
-* The 13 tiers, in order: `S, High A, Low A, High B, Low B, High C, Low C,
-  High D, Low D, High E, Low E, High F, Low F`.
+* The 12 tiers, in order: `S, High A, Low A, High B, Low B, High C, Low C,
+  High D, Low D, High F, Low F, Sub F`.
 * Uses PyYAML if it's installed, otherwise my own simple indentation parser (so
   PyYAML isn't needed).
 
 ## Outputs (written to `..\preview\`)
 
 1. **`wavesranks-tierlist.png`**: Discord/TierMaker style list on a dark
-   `#111214` background with a bold `Waves SMP Tierlist` header. 13 rows, each
+   `#111214` background with a bold `Waves SMP Tierlist` header. 12 rows, each
    with a coloured tier label cell (the tier's hex colour, text colour picked
    to match) and a dark row strip with 64 px head icons, max 8 per row plus a
    `+N` badge if there's more.
@@ -56,7 +56,7 @@ tiers:
    at 2x scale, header `Waves SMP - Tierlist`, the first 5 tiers one per row
    (stained glass pane with the tier name in column 0, heads in columns 1 to 8),
    bottom row with a dimmed prev arrow, `Page 1/3` paper, next arrow and gray
-   glass filler, and a `Total: N players across 13 tiers` footer.
+   glass filler, and a `Total: N players across 12 tiers` footer.
 
 ## Head avatars
 

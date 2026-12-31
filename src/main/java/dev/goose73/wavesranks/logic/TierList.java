@@ -138,6 +138,44 @@ public final class TierList {
         return map;
     }
 
+    /**
+     * True when this row name was a real tier in v1.0.0 but was removed in
+     * v1.1.0 (the old High E / Low E tiers). Old tierlist.yml files that still
+     * mention them load those names as custom rows so the players aren't lost.
+     */
+    public static boolean isRemovedLegacyTierName(String name) {
+        if (name == null) {
+            return false;
+        }
+        String key = name.trim().toLowerCase(Locale.ROOT)
+                .replace(" ", "")
+                .replace("_", "")
+                .replace("-", "");
+        return key.equals("highe") || key.equals("lowe");
+    }
+
+    /** Custom rows that came from the removed v1.0.0 E tiers (players may need moving). */
+    public List<TierRow> removedLegacyRows() {
+        List<TierRow> out = new ArrayList<>();
+        for (TierRow row : rows) {
+            if (row.tier() == null && isRemovedLegacyTierName(row.name())) {
+                out.add(row);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Drops custom rows that used to be the old E tiers once they have no
+     * players left (so they disappear after everyone in them has been moved or
+     * removed). Returns how many rows were dropped. Safe to call before saving.
+     */
+    public int removeEmptyLegacyRows() {
+        int before = rows.size();
+        rows.removeIf(row -> row.tier() == null && row.size() == 0 && isRemovedLegacyTierName(row.name()));
+        return before - rows.size();
+    }
+
     /** Result of loading a YAML tiers section: the rebuilt list plus warnings. */
     public record LoadResult(TierList list, List<String> warnings) {
     }

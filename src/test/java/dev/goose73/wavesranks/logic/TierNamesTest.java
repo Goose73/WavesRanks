@@ -4,7 +4,10 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TierNamesTest {
@@ -12,6 +15,26 @@ class TierNamesTest {
     private static String plain(String minimessage) {
         Component component = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize(minimessage);
         return PlainTextComponentSerializer.plainText().serialize(component);
+    }
+
+    @Test
+    void slugsListHasTwelveTiersWithoutTheRemovedETiers() {
+        assertEquals(List.of(
+                "s", "high_a", "low_a", "high_b", "low_b", "high_c", "low_c",
+                "high_d", "low_d", "high_f", "low_f", "sub_f"),
+                TierNames.slugs());
+        assertEquals(12, TierNames.slugs().size());
+        assertFalse(TierNames.slugs().contains("high_e"));
+        assertFalse(TierNames.slugs().contains("low_e"));
+        assertEquals("sub_f", TierNames.slugs().get(TierNames.slugs().size() - 1));
+    }
+
+    @Test
+    void slugsStringListsEveryTierInOrder() {
+        assertEquals("s, high_a, low_a, high_b, low_b, high_c, low_c, high_d, low_d, "
+                + "high_f, low_f, sub_f", TierNames.slugsString());
+        assertTrue(TierNames.slugsString().contains("sub_f"));
+        assertFalse(TierNames.slugsString().contains("high_e"));
     }
 
     @Test

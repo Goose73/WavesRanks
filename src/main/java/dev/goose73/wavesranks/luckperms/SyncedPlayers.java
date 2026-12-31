@@ -26,8 +26,13 @@ public final class SyncedPlayers {
     private final Map<String, String> names = new LinkedHashMap<>();
 
     public SyncedPlayers(JavaPlugin plugin) {
+        this(plugin, "synced.yml");
+    }
+
+    /** Same format as {@link #SyncedPlayers(JavaPlugin)}, in the named file (e.g. {@code staff-synced.yml}). */
+    public SyncedPlayers(JavaPlugin plugin, String fileName) {
         this.plugin = plugin;
-        this.file = new File(plugin.getDataFolder(), "synced.yml");
+        this.file = new File(plugin.getDataFolder(), fileName);
     }
 
     /** Reads synced.yml (missing file = nothing remembered). */

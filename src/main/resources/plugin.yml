@@ -9,13 +9,10 @@ softdepend: [LuckPerms]
 commands:
   ranks:
     description: View or manage the Waves SMP tierlist.
-    usage: /ranks [chat|set <player> <tier>|remove <player>|reload]
+    usage: /ranks [chat|set <player> <tier>|remove <player>|reload|tag set <player> <tag>|tag remove <player> <tag>|tag list <player>]
     aliases: [tierlist]
 
 permissions:
   wavesranks.view:
     description: Allows viewing the tierlist.
     default: true
-  wavesranks.admin:
-    description: Allows editing the tierlist.
-    default: op

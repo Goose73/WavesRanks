@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 (31 December 2026)
+
+- **12 tiers now.** The old `High E` / `Low E` rows are gone (MS said there is no E tier) and `Sub F` (slug `sub_f`, `#b85975`, brown pane in the menu) is added below Low F. Same order otherwise: S (top 3) down to Low F, then Sub F. 12 tiers at 5 rows a page is still 3 menu pages (page 3 = Low F + Sub F).
+- **Staff tags.** New `OWNER`, `ADMIN`, `STAFF` and `TIER TESTER` tags, separate from the competitive tiers, managed with `/ranks tag set|remove|list <player> <tag>`. Stored in `staff-tags.yml`, each mapped to a LuckPerms group (`owner`, `admin`, `staff`, `tier_tester` by default - existing groups with those names get reused, not duplicated).
+- **Staff tags beat tier tags.** Priorities are OWNER 4000, ADMIN 3000, STAFF 2000, TIER TESTER 1500 vs the competitive tier tag at 1000, so a staff member's OWNER/ADMIN/STAFF tag shows while they keep their competitive tier group and their place on the tierlist. That fixes the old problem where the tier tag replaced OWNER.
+- **Operator-only admin.** `/ranks set`, `/ranks remove`, `/ranks reload` and every `/ranks tag ...` command now need `player.isOp()` (or console), so a permissions plugin can't hand them to a non-op. Non-ops get `Only server operators can change the tierlist or tags.` Viewing is unchanged (`/ranks`, `/ranks chat`, `wavesranks.view` default true). The `wavesranks.admin` node is gone from plugin.yml.
+- **v1.0.0 migration.** On first start the old `config.yml` and `tierlist.yml` are copied into `plugins/WavesRanks/backups/` as `config-v1.0.0-<stamp>.yml` / `tierlist-v1.0.0-<stamp>.yml` (once). Players sitting in the old E rows are not moved automatically: those rows stay at the bottom in grey with the console logging who's in them until I reassign them with `/ranks set`, and an empty E row disappears. Everyone else stays exactly where they were. Old configs keep working; new keys fall back to the bundled defaults.
+- **Config additions:** `luckperms.staff-tags.enabled` plus a `label` / `colour` / `priority` / `group` block per tag, and the new `admin-only` / `tag-*` message keys. Everything existing is unchanged.
+- Docs updated (README, TESTING, new `UPGRADING-FOR-MS.md`). 88 JUnit tests pass, the smoke test now covers two scenarios (fresh install + upgrade from a v1.0.0 tierlist, 100 passed / 0 failed) and I ran the in game checks on a local Paper 1.21.11 + LuckPerms server (see `TESTING.md`).
+
 ## 1.0.0 (29 December 2026)
 
 First version.

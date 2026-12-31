@@ -20,11 +20,10 @@ public enum Tier {
     HIGH_D("high_d", "High D", "#e6d84f", "YELLOW"),
     // No pale-yellow pane exists in Minecraft, white reads as the light tint.
     LOW_D("low_d", "Low D", "#f5efa0", "WHITE"),
-    HIGH_E("high_e", "High E", "#eb9a45", "ORANGE"),
-    // Same trick for pale orange.
-    LOW_E("low_e", "Low E", "#f7c992", "WHITE"),
     HIGH_F("high_f", "High F", "#e05656", "RED"),
-    LOW_F("low_f", "Low F", "#f2a0a0", "PINK");
+    LOW_F("low_f", "Low F", "#f2a0a0", "PINK"),
+    // Added in v1.1.0 - sits below Low F. (The old High E / Low E tiers were removed.)
+    SUB_F("sub_f", "Sub F", "#b85975", "BROWN");
 
     /** Normalised key (slug and display name) -> tier, for parsing. */
     private static final Map<String, Tier> BY_KEY = new HashMap<>();

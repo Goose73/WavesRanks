@@ -4,18 +4,45 @@
 # 0 or a negative number = unlimited.
 s-tier-max: 3
 
-# LuckPerms tier tag integration (needs the LuckPerms plugin installed).
-# Each tier gets its own group (tier_s, tier_high_a, ... ) with a coloured
-# [Tier] tag so chat/nametag plugins show it next to the player's name.
+# LuckPerms tag integration (needs the LuckPerms plugin installed).
+# Each competitive tier gets its own group (tier_s, tier_high_a, ... tier_sub_f)
+# with a coloured [Tier] tag so chat/nametag plugins show it next to the name.
 luckperms:
   enabled: true
   # "prefix" puts the tag before the name, "suffix" puts it after.
   mode: prefix
-  # LuckPerms priority so the tier tag beats normal rank tags.
+  # LuckPerms priority for the competitive tier tags.
   priority: 1000
-  # {hex} = tier hex colour without #, {tier} = tier display name.
+  # {hex} = tier/tag hex colour without #, {tier} = tier/tag label.
   prefix-format: "&#{hex}[{tier}] &r"
   suffix-format: " &r&#{hex}[{tier}]"
+  # Staff tags. Same format as the tier tags but higher priority so OWNER /
+  # ADMIN / STAFF / TIER TESTER win over the competitive tag when a player has
+  # both (LuckPerms shows one prefix per player - the highest priority one).
+  # Each tag reuses the LuckPerms group named under "group" if it already
+  # exists, otherwise the group is created. Manage with /ranks tag set|remove|list.
+  staff-tags:
+    enabled: true
+    owner:
+      label: "OWNER"
+      colour: "#f5c542"
+      priority: 4000
+      group: "owner"
+    admin:
+      label: "ADMIN"
+      colour: "#e05a5a"
+      priority: 3000
+      group: "admin"
+    staff:
+      label: "STAFF"
+      colour: "#4fc3d0"
+      priority: 2000
+      group: "staff"
+    tier_tester:
+      label: "TIER TESTER"
+      colour: "#b07bd6"
+      priority: 1500
+      group: "tier_tester"
 
 gui:
   title: '<dark_gray>Waves SMP <gray>- <white>Tierlist'
@@ -35,6 +62,18 @@ messages:
   reloaded: '<gray>Reloaded config and tierlist.'
   player-only: '<red>This can only be used by a player.'
   no-permission: '<red>You do not have permission to do that.'
+  admin-only: '<red>Only server operators can change the tierlist or tags.'
+  tag-disabled: '<red>Staff tags are disabled in config.yml.'
+  unknown-tag: '<red>Unknown tag: <yellow>{input}</yellow><red>. Valid tags: <gray>{tags}'
+  tag-set-success: '<gray>Gave <white>{player}</white> the {tag} tag.'
+  tag-already-set: '<yellow>{player} <gray>already has the {tag} tag.'
+  tag-removed: '<gray>Removed the {tag} tag from <white>{player}</white>.'
+  tag-not-set: '<yellow>{player} <gray>does not have the {tag} tag.'
+  tag-list-header: '<gray>Staff tags for <white>{player}</white>:'
+  tag-list-empty: '<gray>{player} has no staff tags.'
+  tag-list-entry: '<gray>- {tag}'
+  tag-list-tier: '<gray>Competitive tier: {tier}'
+  tag-list-tier-none: '<gray>Competitive tier: <gray>none'
   gui:
     prev-page: '<gray>Previous page'
     next-page: '<gray>Next page'

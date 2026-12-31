@@ -40,15 +40,15 @@ class TierListLoadTest {
         TierList.LoadResult result = TierList.fromSectionMap(map);
         List<String> names = rowNames(result.list());
 
-        assertEquals(15, names.size());
+        assertEquals(14, names.size());
         // canonical order first, untouched by the file's ordering
         assertEquals("S", names.get(0));
         assertEquals("High A", names.get(1));
         // unknown tiers appended at the end in file order
-        assertEquals("Weird Tier", names.get(13));
-        assertEquals("Another One", names.get(14));
+        assertEquals("Weird Tier", names.get(12));
+        assertEquals("Another One", names.get(13));
 
-        TierRow extra = result.list().rows().get(13);
+        TierRow extra = result.list().rows().get(12);
         assertFalse(extra.isKnown());
         assertEquals(TierRow.FALLBACK_HEX, extra.hexColour());
         assertEquals(List.of("Alice"), extra.players());
@@ -62,10 +62,11 @@ class TierListLoadTest {
     void missingDefaultTiersAreReAddedEmpty() {
         TierList.LoadResult result = TierList.fromSectionMap(section("S", List.of("Top")));
 
-        assertEquals(13, result.list().rows().size());
+        assertEquals(12, result.list().rows().size());
         assertEquals(List.of("Top"), result.list().players(Tier.S));
         assertEquals(List.of(), result.list().players(Tier.LOW_F));
-        assertEquals(13, rowNames(result.list()).size());
+        assertEquals(List.of(), result.list().players(Tier.SUB_F));
+        assertEquals(12, rowNames(result.list()).size());
         assertTrue(result.warnings().isEmpty());
     }
 
@@ -78,7 +79,7 @@ class TierListLoadTest {
 
         TierList.LoadResult result = TierList.fromSectionMap(map);
 
-        assertEquals(13, result.list().rows().size()); // no extras - all matched
+        assertEquals(12, result.list().rows().size()); // no extras - all matched
         assertEquals(List.of("Bob"), result.list().players(Tier.HIGH_A));
         assertEquals(List.of("Zed"), result.list().players(Tier.LOW_F));
         assertEquals(List.of("Ann"), result.list().players(Tier.LOW_B));
@@ -121,14 +122,14 @@ class TierListLoadTest {
 
         assertEquals(List.of(), result.list().players(Tier.HIGH_C));
         assertEquals(1, result.warnings().size());
-        assertEquals(13, result.list().rows().size());
+        assertEquals(12, result.list().rows().size());
     }
 
     @Test
     void emptyOrMissingSectionGivesEmptyList() {
         assertTrue(TierList.fromSectionMap(null).warnings().isEmpty());
-        assertEquals(13, TierList.fromSectionMap(null).list().rows().size());
-        assertEquals(13, TierList.fromSectionMap(Map.of()).list().rows().size());
+        assertEquals(12, TierList.fromSectionMap(null).list().rows().size());
+        assertEquals(12, TierList.fromSectionMap(Map.of()).list().rows().size());
     }
 
     @Test
@@ -142,7 +143,7 @@ class TierListLoadTest {
 
         assertEquals(List.of(
                 "S", "High A", "Low A", "High B", "Low B", "High C", "Low C",
-                "High D", "Low D", "High E", "Low E", "High F", "Low F"), keys);
+                "High D", "Low D", "High F", "Low F", "Sub F"), keys);
         assertEquals(List.of("Alice"), map.get("S"));
         assertEquals(List.of("Bob"), map.get("Low D"));
         assertEquals(List.of(), map.get("High A"));
@@ -177,5 +178,97 @@ class TierListLoadTest {
         assertEquals("Unranked", second.tierOf("Dave"));
         assertEquals(TierRow.FALLBACK_HEX, second.rowOf("Eve").hexColour());
         assertFalse(second.rowOf("Eve").isKnown());
+    }
+
+    @Test
+    void v100MapKeepsRemovedETiersAsCustomRowsWithTheirPlayers() {
+        // A v1.0.0 tierlist.yml: 13 keys including the now-removed E tiers.
+        Map<Object, Object> map = section(
+                "S", List.of("Top"),
+                "High A", List.of(), "Low A", List.of(),
+                "High B", List.of(), "Low B", List.of(),
+                "High C", List.of(), "Low C", List.of(),
+                "High D", List.of(), "Low D", List.of(),
+                "High E", List.of("X"),
+                "Low E", List.of("Y"),
+                "High F", List.of(), "Low F", List.of());
+
+        TierList.LoadResult result = TierList.fromSectionMap(map);
+        List<String> names = rowNames(result.list());
+
+        assertTrue(result.warnings().isEmpty());
+        assertEquals(14, names.size()); // 12 known + 2 legacy custom rows
+
+        // known tiers in canonical order first
+        assertEquals(List.of(
+                "S", "High A", "Low A", "High B", "Low B", "High C", "Low C",
+                "High D", "Low D", "High F", "Low F", "Sub F"),
+                names.subList(0, 12));
+
+        // legacy rows appended in file order, players preserved as written
+        assertEquals("High E", names.get(12));
+        assertEquals("Low E", names.get(13));
+        TierRow highE = result.list().rows().get(12);
+        TierRow lowE = result.list().rows().get(13);
+        assertFalse(highE.isKnown());
+        assertFalse(lowE.isKnown());
+        assertEquals(TierRow.FALLBACK_HEX, highE.hexColour());
+        assertEquals(List.of("X"), highE.players());
+        assertEquals(List.of("Y"), lowE.players());
+
+        // the players stay in their legacy rows - they are NOT reassigned
+        assertEquals("High E", result.list().tierOf("X"));
+        assertEquals("Low E", result.list().tierOf("Y"));
+        assertEquals(List.of(), result.list().players(Tier.HIGH_F));
+        assertEquals(List.of(), result.list().players(Tier.LOW_F));
+        assertEquals(List.of("Top"), result.list().players(Tier.S));
+
+        // both legacy rows are flagged for the store; empties are dropped later
+        assertEquals(2, result.list().removedLegacyRows().size());
+        assertEquals(0, result.list().removeEmptyLegacyRows()); // both still have players
+    }
+
+    @Test
+    void emptyLegacyRowsStillAppearAsCustomRowsFromSectionMap() {
+        // The store calls removeEmptyLegacyRows() before saving; fromSectionMap
+        // itself keeps empty legacy rows as custom rows so nothing is lost early.
+        Map<Object, Object> map = section("High E", List.of(), "S", List.of("Top"));
+
+        TierList.LoadResult result = TierList.fromSectionMap(map);
+        List<String> names = rowNames(result.list());
+
+        assertTrue(result.warnings().isEmpty());
+        assertEquals(13, names.size()); // 12 known + the empty legacy row
+        assertEquals("High E", names.get(12));
+        assertEquals(0, result.list().rows().get(12).size());
+        assertEquals(1, result.list().removedLegacyRows().size());
+
+        // the store removes it on the next save
+        assertEquals(1, result.list().removeEmptyLegacyRows());
+        assertEquals(12, result.list().rows().size());
+        assertTrue(result.list().removedLegacyRows().isEmpty());
+    }
+
+    @Test
+    void newFormatMapLoadsCleanWithNoWarningsAndNoCustomRows() {
+        Map<Object, Object> map = section(
+                "S", List.of("Top"),
+                "High A", List.of(), "Low A", List.of(),
+                "High B", List.of(), "Low B", List.of(),
+                "High C", List.of(), "Low C", List.of(),
+                "High D", List.of(), "Low D", List.of(),
+                "High F", List.of(), "Low F", List.of(),
+                "Sub F", List.of("Bottom"));
+
+        TierList.LoadResult result = TierList.fromSectionMap(map);
+
+        assertTrue(result.warnings().isEmpty());
+        assertEquals(12, result.list().rows().size());
+        assertEquals(rowNames(new TierList()), rowNames(result.list()));
+        assertTrue(result.list().removedLegacyRows().isEmpty());
+        assertEquals(0, result.list().removeEmptyLegacyRows());
+        assertEquals(List.of("Top"), result.list().players(Tier.S));
+        assertEquals(List.of("Bottom"), result.list().players(Tier.SUB_F));
+        assertEquals("Sub F", result.list().tierOf("Bottom"));
     }
 }

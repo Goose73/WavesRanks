@@ -40,8 +40,8 @@ TIER_ORDER = [
     "High B", "Low B",
     "High C", "Low C",
     "High D", "Low D",
-    "High E", "Low E",
     "High F", "Low F",
+    "Sub F",
 ]
 
 TIER_HEX = {
@@ -54,10 +54,9 @@ TIER_HEX = {
     "Low C":  "#9be8a5",
     "High D": "#e6d84f",
     "Low D":  "#f5efa0",
-    "High E": "#eb9a45",
-    "Low E":  "#f7c992",
     "High F": "#e05656",
     "Low F":  "#f2a0a0",
+    "Sub F":  "#b85975",
 }
 
 # Approximate Minecraft stained-glass colours for the chest GUI mockup.
@@ -71,10 +70,9 @@ GLASS_HEX = {
     "Low C":  "#71b53a",  # lime
     "High D": "#f5d63d",  # yellow
     "Low D":  "#f5d63d",  # yellow
-    "High E": "#f08519",  # orange
-    "Low E":  "#f08519",  # orange
     "High F": "#f03e3e",  # red
     "Low F":  "#f1a7b5",  # pink
+    "Sub F":  "#5f381d",  # brown
 }
 
 # --------------------------------------------------------------------------
@@ -101,10 +99,9 @@ DEMO_TIERS = {
     "Low C":  ["NautilusNed", "MantaMike"],
     "High D": ["DriftwoodDan", "BubbleBaz"],
     "Low D":  ["SeaBreeze"],
-    "High E": ["PebblePete"],
-    "Low E":  ["Kelpy"],
-    "High F": ["SandyShores"],
-    "Low F":  ["SmallFry"],
+    "High F": ["SandyShores", "PebblePete"],
+    "Low F":  ["SmallFry", "Kelpy"],
+    "Sub F":  ["Herobrine"],
 }
 
 # --------------------------------------------------------------------------
@@ -420,7 +417,7 @@ def render_tierlist(tiers: dict, heads: dict) -> Image.Image:
     strip_w = TL_PAD + TL_MAX_HEADS * TL_HEAD + (TL_MAX_HEADS - 1) * TL_HEAD_GAP \
         + 8 + TL_BADGE_W + TL_PAD
     width = TL_MARGIN + TL_LABEL_W + strip_w + TL_MARGIN
-    height = TL_MARGIN + TL_HEADER_H + 13 * (TL_ROW_H + TL_ROW_GAP) \
+    height = TL_MARGIN + TL_HEADER_H + len(TIER_ORDER) * (TL_ROW_H + TL_ROW_GAP) \
         - TL_ROW_GAP + TL_MARGIN
 
     image = Image.new("RGBA", (width, height), hex_to_rgb("#111214"))
@@ -430,7 +427,7 @@ def render_tierlist(tiers: dict, heads: dict) -> Image.Image:
     title_font = load_font(34, bold=True)
     draw.text((TL_MARGIN, TL_MARGIN + 12), "Waves SMP Tierlist",
               font=title_font, fill="#ffffff")
-    subtitle = "13 tiers  ·  waves SMP"
+    subtitle = f"{len(TIER_ORDER)} tiers  ·  waves SMP"
     sub_font = load_font(15, bold=False)
     sub_w = draw.textlength(subtitle, font=sub_font)
     draw.text((width - TL_MARGIN - sub_w, TL_MARGIN + 34), subtitle,

@@ -1,5 +1,7 @@
 package dev.goose73.wavesranks.storage;
 
+import dev.goose73.wavesranks.logic.StaffTag;
+import dev.goose73.wavesranks.logic.StaffTagConfig;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.command.CommandSender;
@@ -87,6 +89,39 @@ public final class ConfigManager {
 
     public String luckPermsSuffixFormat() {
         return config.getString("luckperms.suffix-format", " &r&#{hex}[{tier}]");
+    }
+
+    /** Whether staff tags are managed (luckperms.staff-tags.enabled, default true). */
+    public boolean staffTagsEnabled() {
+        return config.getBoolean("luckperms.staff-tags.enabled", true);
+    }
+
+    /**
+     * One entry per {@link StaffTag} in enum order. Each value comes from
+     * {@code luckperms.staff-tags.<id>.*}, falling back to the StaffTag
+     * defaults (a blank label falls back too); a blank group is passed
+     * through so the LuckPerms sync can warn about it.
+     */
+    public List<StaffTagConfig> staffTagConfigs() {
+        List<StaffTagConfig> out = new ArrayList<>(StaffTag.values().length);
+        for (StaffTag tag : StaffTag.values()) {
+            String base = "luckperms.staff-tags." + tag.id() + ".";
+            String label = config.getString(base + "label", tag.label());
+            if (label == null || label.isBlank()) {
+                label = tag.label();
+            }
+            String hex = config.getString(base + "colour", tag.defaultHex());
+            if (hex == null) {
+                hex = tag.defaultHex();
+            }
+            int priority = config.getInt(base + "priority", tag.defaultPriority());
+            String group = config.getString(base + "group", tag.defaultGroup());
+            if (group == null) {
+                group = "";
+            }
+            out.add(new StaffTagConfig(tag, label, hex, priority, group));
+        }
+        return out;
     }
 
     // ---------------------------------------------------------------- messages

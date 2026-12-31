@@ -2,6 +2,8 @@ package dev.goose73.wavesranks.command;
 
 import dev.goose73.wavesranks.WavesRanksPlugin;
 import dev.goose73.wavesranks.logic.PlayerNames;
+import dev.goose73.wavesranks.logic.StaffTag;
+import dev.goose73.wavesranks.logic.StaffTagConfig;
 import dev.goose73.wavesranks.logic.Tier;
 import dev.goose73.wavesranks.logic.TierList;
 import dev.goose73.wavesranks.logic.TierNames;
@@ -20,18 +22,30 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** /ranks command (alias /tierlist): view, chat, set, remove, reload. */
+/** /ranks command (alias /tierlist): view, chat, set, remove, reload, staff tags. */
 public final class RanksCommand implements CommandExecutor, TabCompleter {
 
     private static final String PERM_VIEW = "wavesranks.view";
-    private static final String PERM_ADMIN = "wavesranks.admin";
     private static final String USAGE =
-            "<gray>Usage: /ranks [chat|set <player> <tier>|remove <player>|reload]";
+            "<gray>Usage: /ranks [chat|set <player> <tier>|remove <player>|reload|tag <set|remove|list> <player> [tag]]";
 
     private final WavesRanksPlugin plugin;
 
     public RanksCommand(WavesRanksPlugin plugin) {
         this.plugin = plugin;
+    }
+
+    /**
+     * Administrative commands are server-operator only: console and opped
+     * players are allowed, everyone else is denied - even if another plugin
+     * grants them permission nodes.
+     */
+    private static boolean canAdmin(CommandSender sender) {
+        return !(sender instanceof Player player) || player.isOp();
+    }
+
+    private void sendUsage(CommandSender sender) {
+        sender.sendMessage(MiniMessage.miniMessage().deserialize(USAGE));
     }
 
     @Override
@@ -60,7 +74,8 @@ public final class RanksCommand implements CommandExecutor, TabCompleter {
             case "set" -> setPlayer(sender, args);
             case "remove" -> removePlayer(sender, args);
             case "reload" -> reload(sender);
-            default -> sender.sendMessage(MiniMessage.miniMessage().deserialize(USAGE));
+            case "tag" -> tagCommand(sender, args);
+            default -> sendUsage(sender);
         }
         return true;
     }
@@ -69,8 +84,8 @@ public final class RanksCommand implements CommandExecutor, TabCompleter {
 
     private void setPlayer(CommandSender sender, String[] args) {
         var config = plugin.configManager();
-        if (!sender.hasPermission(PERM_ADMIN)) {
-            config.send(sender, "no-permission");
+        if (!canAdmin(sender)) {
+            config.send(sender, "admin-only");
             return;
         }
 
@@ -115,8 +130,8 @@ public final class RanksCommand implements CommandExecutor, TabCompleter {
 
     private void removePlayer(CommandSender sender, String[] args) {
         var config = plugin.configManager();
-        if (!sender.hasPermission(PERM_ADMIN)) {
-            config.send(sender, "no-permission");
+        if (!canAdmin(sender)) {
+            config.send(sender, "admin-only");
             return;
         }
 
@@ -139,12 +154,146 @@ public final class RanksCommand implements CommandExecutor, TabCompleter {
 
     private void reload(CommandSender sender) {
         var config = plugin.configManager();
-        if (!sender.hasPermission(PERM_ADMIN)) {
-            config.send(sender, "no-permission");
+        if (!canAdmin(sender)) {
+            config.send(sender, "admin-only");
             return;
         }
         plugin.reloadEverything();
         config.send(sender, "reloaded");
+    }
+
+    // --------------------------------------------------------------- staff tags
+
+    /**
+     * {@code /ranks tag set|remove|list ...} - operator-only management of the
+     * staff tags (owner/admin/staff/tier_tester), stored separately from the
+     * competitive tier list.
+     */
+    private void tagCommand(CommandSender sender, String[] args) {
+        var config = plugin.configManager();
+        if (!canAdmin(sender)) {
+            config.send(sender, "admin-only");
+            return;
+        }
+        String action = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "";
+        switch (action) {
+            case "set" -> tagSet(sender, args);
+            case "remove" -> tagRemove(sender, args);
+            case "list" -> tagList(sender, args);
+            default -> sendUsage(sender);
+        }
+    }
+
+    private void tagSet(CommandSender sender, String[] args) {
+        var config = plugin.configManager();
+        if (args.length != 4) {
+            sendUsage(sender);
+            return;
+        }
+        if (!config.staffTagsEnabled()) {
+            config.send(sender, "tag-disabled");
+            return;
+        }
+        String playerName = args[2];
+        if (!PlayerNames.isValid(playerName)) {
+            config.send(sender, "invalid-player", "input", playerName);
+            return;
+        }
+        StaffTag staffTag = StaffTag.parse(args[3]).orElse(null);
+        if (staffTag == null) {
+            config.send(sender, "unknown-tag", "input", args[3], "tags", StaffTag.idsString());
+            return;
+        }
+
+        String snippet = staffTagSnippet(staffTag);
+        boolean added = plugin.staffTags().assignments().add(playerName, staffTag);
+        if (added) {
+            plugin.staffTags().save();
+            plugin.tierSync().syncPlayer(playerName);
+            config.send(sender, "tag-set-success", "player", playerName, "tag", snippet);
+        } else {
+            config.send(sender, "tag-already-set", "player", playerName, "tag", snippet);
+        }
+    }
+
+    private void tagRemove(CommandSender sender, String[] args) {
+        var config = plugin.configManager();
+        if (args.length != 4) {
+            sendUsage(sender);
+            return;
+        }
+        if (!config.staffTagsEnabled()) {
+            config.send(sender, "tag-disabled");
+            return;
+        }
+        String playerName = args[2];
+        if (!PlayerNames.isValid(playerName)) {
+            config.send(sender, "invalid-player", "input", playerName);
+            return;
+        }
+        StaffTag staffTag = StaffTag.parse(args[3]).orElse(null);
+        if (staffTag == null) {
+            config.send(sender, "unknown-tag", "input", args[3], "tags", StaffTag.idsString());
+            return;
+        }
+
+        String snippet = staffTagSnippet(staffTag);
+        boolean removed = plugin.staffTags().assignments().remove(playerName, staffTag);
+        if (removed) {
+            plugin.staffTags().save();
+            plugin.tierSync().syncPlayer(playerName);
+            config.send(sender, "tag-removed", "player", playerName, "tag", snippet);
+        } else {
+            config.send(sender, "tag-not-set", "player", playerName, "tag", snippet);
+        }
+    }
+
+    private void tagList(CommandSender sender, String[] args) {
+        var config = plugin.configManager();
+        if (args.length != 3) {
+            sendUsage(sender);
+            return;
+        }
+        // Note: listing reads stored assignments only, so it works even when
+        // staff tags are disabled in config.yml (set/remove do not).
+        String playerName = args[2];
+        if (!PlayerNames.isValid(playerName)) {
+            config.send(sender, "invalid-player", "input", playerName);
+            return;
+        }
+
+        config.send(sender, "tag-list-header", "player", playerName);
+        var assignments = plugin.staffTags().assignments();
+        boolean any = false;
+        for (StaffTag staffTag : assignments.tagsOf(playerName)) {
+            any = true;
+            config.send(sender, "tag-list-entry", "tag", staffTagSnippet(staffTag));
+        }
+        if (!any) {
+            config.send(sender, "tag-list-empty", "player", playerName);
+        }
+
+        TierRow row = plugin.store().tierList().rowOf(playerName);
+        if (row != null) {
+            config.send(sender, "tag-list-tier", "tier", row.snippet());
+        } else {
+            config.send(sender, "tag-list-tier-none");
+        }
+    }
+
+    /** MiniMessage snippet of a staff tag's coloured bold label, from config if customised. */
+    private String staffTagSnippet(StaffTag staffTag) {
+        StaffTagConfig cfg = null;
+        for (StaffTagConfig candidate : plugin.configManager().staffTagConfigs()) {
+            if (candidate.tag() == staffTag) {
+                cfg = candidate;
+                break;
+            }
+        }
+        if (cfg != null) {
+            return TierNames.snippet(cfg.hex(), cfg.label());
+        }
+        return TierNames.snippet(staffTag.defaultHex(), staffTag.label());
     }
 
     // --------------------------------------------------------------- chat view
@@ -188,7 +337,7 @@ public final class RanksCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        boolean admin = sender.hasPermission(PERM_ADMIN);
+        boolean admin = canAdmin(sender);
         if (args.length == 1) {
             List<String> options = new ArrayList<>();
             if (sender.hasPermission(PERM_VIEW)) {
@@ -198,32 +347,74 @@ public final class RanksCommand implements CommandExecutor, TabCompleter {
                 options.add("set");
                 options.add("remove");
                 options.add("reload");
+                options.add("tag");
             }
             return filter(options, args[0]);
         }
+        if (!admin) {
+            return List.of(); // viewing only beyond the first argument
+        }
 
         String sub = args[0].toLowerCase(Locale.ROOT);
-        if (!admin) {
+        if (args.length == 2) {
+            if (sub.equals("set")) {
+                return filter(onlineNames(), args[1]);
+            }
+            if (sub.equals("remove")) {
+                // tierlist players first, then online players, deduped case-insensitively
+                Map<String, String> names = new LinkedHashMap<>();
+                for (String name : plugin.store().tierList().allPlayers()) {
+                    names.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
+                }
+                for (String name : onlineNames()) {
+                    names.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
+                }
+                return filter(new ArrayList<>(names.values()), args[1]);
+            }
+            if (sub.equals("tag")) {
+                return filter(List.of("set", "remove", "list"), args[1]);
+            }
             return List.of();
         }
-        if (args.length == 2 && sub.equals("set")) {
-            return filter(onlineNames(), args[1]);
-        }
-        if (args.length == 3 && sub.equals("set")) {
-            return filter(TierNames.slugs(), args[2]);
-        }
-        if (args.length == 2 && sub.equals("remove")) {
-            // tierlist players first, then online players, deduped case-insensitively
-            Map<String, String> names = new LinkedHashMap<>();
-            for (String name : plugin.store().tierList().allPlayers()) {
-                names.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
+        if (args.length == 3) {
+            if (sub.equals("set")) {
+                return filter(TierNames.slugs(), args[2]);
             }
-            for (String name : onlineNames()) {
-                names.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
+            if (sub.equals("tag")) {
+                String action = args[1].toLowerCase(Locale.ROOT);
+                if (action.equals("set") || action.equals("remove") || action.equals("list")) {
+                    return filter(tagCandidatePlayers(), args[2]);
+                }
+                return List.of();
             }
-            return filter(new ArrayList<>(names.values()), args[1]);
+            return List.of();
+        }
+        if (args.length == 4 && sub.equals("tag")) {
+            String action = args[1].toLowerCase(Locale.ROOT);
+            if (action.equals("set") || action.equals("remove")) {
+                List<String> ids = new ArrayList<>();
+                for (StaffTag tag : StaffTag.values()) {
+                    ids.add(tag.id());
+                }
+                return filter(ids, args[3]);
+            }
         }
         return List.of();
+    }
+
+    /** Listed tierlist players + online players + staff-tag-assigned players, deduped. */
+    private List<String> tagCandidatePlayers() {
+        Map<String, String> names = new LinkedHashMap<>();
+        for (String name : plugin.store().tierList().allPlayers()) {
+            names.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
+        }
+        for (String name : onlineNames()) {
+            names.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
+        }
+        for (String name : plugin.staffTags().assignments().allPlayers()) {
+            names.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
+        }
+        return new ArrayList<>(names.values());
     }
 
     private List<String> onlineNames() {

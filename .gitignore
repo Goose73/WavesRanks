@@ -9,6 +9,11 @@ server/
 # logs and test output
 smoke-console.log
 smoke-stderr.log
+smoke-legacy-console.log
+smoke-legacy-stderr.log
+smoke-config-a.yml
+smoke-tierlist-a.yml
+smoke-priorities.json.gz
 test-shots/
 tools/preview/cache/
 

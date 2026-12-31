@@ -7,6 +7,7 @@ import dev.goose73.wavesranks.gui.TierGui;
 import dev.goose73.wavesranks.luckperms.SyncedPlayers;
 import dev.goose73.wavesranks.luckperms.TierSync;
 import dev.goose73.wavesranks.storage.ConfigManager;
+import dev.goose73.wavesranks.storage.StaffTagStore;
 import dev.goose73.wavesranks.storage.TierListStore;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -15,6 +16,7 @@ public final class WavesRanksPlugin extends JavaPlugin {
 
     private ConfigManager configManager;
     private TierListStore store;
+    private StaffTagStore staffTagStore;
     private HeadSkins heads;
     private TierGui gui;
     private SyncedPlayers synced;
@@ -26,7 +28,11 @@ public final class WavesRanksPlugin extends JavaPlugin {
         configManager.reload();
 
         store = new TierListStore(this);
+        store.backupV1();
         store.load();
+
+        staffTagStore = new StaffTagStore(this);
+        staffTagStore.load();
 
         heads = new HeadSkins(this);
         gui = new TierGui(this, heads);
@@ -56,10 +62,11 @@ public final class WavesRanksPlugin extends JavaPlugin {
         getLogger().info("WavesRanks disabled.");
     }
 
-    /** Reloads config.yml and tierlist.yml, then refreshes GUIs and re-syncs. */
+    /** Reloads config.yml, tierlist.yml and staff tags, then refreshes GUIs and re-syncs. */
     public void reloadEverything() {
         configManager.reload();
         store.load();
+        staffTagStore.load();
         gui.refreshOpen();
         tierSync.syncAll();
     }
@@ -70,6 +77,11 @@ public final class WavesRanksPlugin extends JavaPlugin {
 
     public TierListStore store() {
         return store;
+    }
+
+    /** Stored staff tag assignments (owner/admin/staff/tier_tester per player). */
+    public StaffTagStore staffTags() {
+        return staffTagStore;
     }
 
     public HeadSkins heads() {
