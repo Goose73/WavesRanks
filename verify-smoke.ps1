@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Verifies both console smoke logs of the WavesRanks Paper plugin (v1.1.0).
+    Verifies both console smoke logs of the WavesRanks Paper plugin (v1.1.1).
 
 .DESCRIPTION
     Parses smoke-console.log (Scenario A: fresh install) and
@@ -8,9 +8,10 @@
     delimited by '>>> <command>' lines. Strips ANSI / legacy / MiniMessage
     colour codes and console prompt junk, then checks startup, command
     feedback, 12-tier chat listings, staff tags, LuckPerms offline-UUID
-    parents and group prefixes/priorities (via the copied lp export at
-    smoke-priorities.json.gz), migration warnings, v1.0.0 backups and final
-    tierlist.yml files. Prints PASS/FAIL/WARN and
+    parents, group prefixes/priorities (via the copied lp export at
+    smoke-priorities.json.gz) and per-user staff tier suffixes (via the
+    copied lp export at smoke-users.json.gz), migration warnings, v1.0.0
+    backups and final tierlist.yml files. Prints PASS/FAIL/WARN and
     exits 1 if any hard check fails.
 #>
 param(
@@ -23,6 +24,7 @@ param(
     [string]$BackupDir        = (Join-Path $PSScriptRoot 'server\plugins\WavesRanks\backups'),
     [string]$LpDir            = (Join-Path $PSScriptRoot 'server\plugins\LuckPerms'),
     [string]$PriorityExportPath = (Join-Path $PSScriptRoot 'smoke-priorities.json.gz'),
+    [string]$UsersExportPath    = (Join-Path $PSScriptRoot 'smoke-users.json.gz'),
     [string]$StderrPath       = '',
     [string]$LegacyStderrPath = ''
 )
@@ -424,6 +426,16 @@ function Read-GzipJson {
     } finally { $fs.Dispose() }
 }
 
+# Active suffix nodes of one user in a LuckPerms export (missing user = none).
+function Get-LPUserSuffixNodes {
+    param($UsersObj, [string]$Uuid)
+    $prop = $UsersObj.PSObject.Properties[$Uuid]
+    if ($null -eq $prop -or $null -eq $prop.Value -or $null -eq $prop.Value.nodes) { return @() }
+    return @($prop.Value.nodes | Where-Object {
+        $_.type -eq 'suffix' -and ($null -eq $_.value -or $_.value -eq $true)
+    })
+}
+
 # ---------------------------------------------------------------------------
 # Shared startup / error scan
 # ---------------------------------------------------------------------------
@@ -619,7 +631,7 @@ function Check-TierlistFile {
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
-Write-Host "=== WavesRanks v1.1.0 smoke log verification ==="
+Write-Host "=== WavesRanks v1.1.1 smoke log verification ==="
 Write-Host "Log A (fresh):   $LogPath"
 Write-Host "Log B (upgrade): $LegacyLogPath"
 Write-Host "Backup dir:      $BackupDir"
@@ -976,6 +988,73 @@ if (-not (Test-Path -LiteralPath $exportFile -PathType Leaf)) {
             $(if ($problems.Count) { $problems -join '; ' } else { 'owner=4000 admin=3000 staff=2000 tier_tester=1500 tier_*=1000' })
     } catch {
         Add-Fail 'LP priority export parseable' $_.Exception.Message
+    }
+}
+
+# Per-user staff tier suffix check from `lp export smoke-users`.
+# Scenario A final state: Steve (S + owner), Notch (Low C + admin) and
+# Chrissy (High F + tier_tester) keep their staff tag prefix plus a
+# per-user suffix at priority 1000; Dream and Alex had their staff tags
+# removed again, so they must have no suffix nodes.
+$usersExportFile = $UsersExportPath
+if (-not (Test-Path -LiteralPath $usersExportFile -PathType Leaf)) {
+    Add-Fail 'LP users export file exists' "not found: $usersExportFile (expected smoke.ps1 to copy scenario A's 'lp export smoke-users' file to the repo root)"
+} else {
+    $usersJson = $null
+    try {
+        $usersJson = (Read-GzipJson $usersExportFile) | ConvertFrom-Json
+    } catch {
+        Add-Fail 'LP users export parseable' $_.Exception.Message
+    }
+    if ($null -ne $usersJson) {
+        if ($null -eq $usersJson.users) {
+            Add-Fail 'LP users export parseable' 'no "users" object in LP export'
+        } else {
+            $usersObj = $usersJson.users
+            Add-Pass 'LP users export parseable' "$(@($usersObj.PSObject.Properties).Count) user(s) in export"
+            $expectedSuffixes = @(
+                @{ Name = 'Steve';   Uuid = '5627dd98-e6be-3c21-b8a8-e92344183641'; Text = '&#a27ef5[S]' },
+                @{ Name = 'Notch';   Uuid = 'b50ad385-829d-3141-a216-7e7d7539ba7f'; Text = '&#9be8a5[Low C]' },
+                @{ Name = 'Chrissy'; Uuid = '2f263e26-34e0-3424-8d00-ab1599a44a33'; Text = '&#e05656[High F]' }
+            )
+            $noSuffixUsers = @(
+                @{ Name = 'Dream'; Uuid = 'e6135a83-d680-39d6-b4be-65a3d8bb97ad' },
+                @{ Name = 'Alex';  Uuid = '36532b5e-c442-3dbb-a24c-c7e55d0f979a' }
+            )
+            foreach ($es in $expectedSuffixes) {
+                $nodes = @(Get-LPUserSuffixNodes $usersObj $es.Uuid)
+                $problems = New-Object 'System.Collections.Generic.List[string]'
+                if ($nodes.Count -ne 1) {
+                    $problems.Add("expected 1 suffix node, found $($nodes.Count)")
+                } else {
+                    $key = [string]$nodes[0].key
+                    $prio = -1
+                    $text = ''
+                    if ($key -cmatch '^suffix\.(-?\d+)\.(.*)$') {
+                        $prio = [int]$Matches[1]
+                        $text = $Matches[2]
+                    }
+                    if ($prio -ne 1000) { $problems.Add("priority=$prio expected=1000 (key='$key')") }
+                    if (-not $text.Contains($es.Text)) { $problems.Add("key '$key' missing '$($es.Text)'") }
+                }
+                Check "LP staff suffix: $($es.Name) -> $($es.Text) at priority 1000" ($problems.Count -eq 0) `
+                    $(if ($problems.Count) { $problems -join '; ' } else { '1 suffix node, priority=1000' })
+            }
+            foreach ($ns in $noSuffixUsers) {
+                $nodes = @(Get-LPUserSuffixNodes $usersObj $ns.Uuid)
+                Check "LP staff suffix: $($ns.Name) has no suffix nodes" ($nodes.Count -eq 0) `
+                    $(if ($nodes.Count) { "unexpected: $($nodes.key -join '; ')" } else { '' })
+            }
+            $totalSuffixes = 0
+            foreach ($up in $usersObj.PSObject.Properties) {
+                if ($null -eq $up.Value -or $null -eq $up.Value.nodes) { continue }
+                $totalSuffixes += @($up.Value.nodes | Where-Object {
+                    $_.type -eq 'suffix' -and ($null -eq $_.value -or $_.value -eq $true)
+                }).Count
+            }
+            Check 'LP staff suffix: exactly 3 suffix nodes across all users' ($totalSuffixes -eq 3) `
+                "found $totalSuffixes suffix node(s)"
+        }
     }
 }
 

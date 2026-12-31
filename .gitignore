@@ -14,6 +14,7 @@ smoke-legacy-stderr.log
 smoke-config-a.yml
 smoke-tierlist-a.yml
 smoke-priorities.json.gz
+smoke-users.json.gz
 test-shots/
 tools/preview/cache/
 

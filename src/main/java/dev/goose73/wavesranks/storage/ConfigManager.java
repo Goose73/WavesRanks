@@ -124,6 +124,22 @@ public final class ConfigManager {
         return out;
     }
 
+    /**
+     * Whether staff-tagged players also get their competitive tier appended
+     * after their name as a suffix (luckperms.staff-tags.tier-suffix, default true).
+     */
+    public boolean staffTierSuffixEnabled() {
+        return config.getBoolean("luckperms.staff-tags.tier-suffix", true);
+    }
+
+    /**
+     * LuckPerms priority of that per-player tier suffix node
+     * (luckperms.staff-tags.tier-suffix-priority, default 1000).
+     */
+    public int staffTierSuffixPriority() {
+        return config.getInt("luckperms.staff-tags.tier-suffix-priority", 1000);
+    }
+
     // ---------------------------------------------------------------- messages
 
     /** Renders a message template without the prefix (title/footer style). */

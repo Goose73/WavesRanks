@@ -1,13 +1,14 @@
-# WavesRanks v1.1.0 console smoke test (two scenarios).
-# Starts the local Paper 1.21.11 server (with LuckPerms and WavesRanks 1.1.0),
+# WavesRanks v1.1.1 console smoke test (two scenarios).
+# Starts the local Paper 1.21.11 server (with LuckPerms and WavesRanks 1.1.1),
 # drives console commands through stdin, captures stdout/stderr continuously
 # (so the stdout pipe never fills up and blocks the server), then stops.
 #
 # Scenario A (fresh install): smoke-console.log + smoke-stderr.log
 #   Wipes WavesRanks/LuckPerms plugin data, runs 12-tier + staff tag checks,
-#   then copies tierlist.yml/config.yml and LuckPerms' priority export to
-#   smoke-tierlist-a.yml / smoke-config-a.yml / smoke-priorities.json.gz at the
-#   repo root before scenario B wipes the plugin folders.
+#   then copies tierlist.yml/config.yml and LuckPerms' priority and users
+#   exports to smoke-tierlist-a.yml / smoke-config-a.yml /
+#   smoke-priorities.json.gz / smoke-users.json.gz at the repo root before
+#   scenario B wipes the plugin folders.
 # Scenario B (v1.0.0 upgrade): smoke-legacy-console.log + smoke-legacy-stderr.log
 #   Wipes again, seeds a v1.0.0 13-tier tierlist.yml and an old config.yml,
 #   then checks backup creation, migration warnings, grey legacy rows and
@@ -85,7 +86,7 @@ $pluginsDir = Join-Path $serverDir 'plugins'
 $wrDir     = Join-Path $pluginsDir 'WavesRanks'
 $lpDir     = Join-Path $pluginsDir 'LuckPerms'
 $java      = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' } else { 'java' }
-$jarName   = 'WavesRanks-1.1.0.jar'
+$jarName   = 'WavesRanks-1.1.1.jar'
 $jarPath   = Join-Path $pluginsDir $jarName
 
 function Reset-PluginData {
@@ -100,7 +101,7 @@ function Reset-PluginData {
 
 function Ensure-Jar {
     if (-not (Test-Path -LiteralPath $jarPath -PathType Leaf)) {
-        Write-Host "ERROR: expected $jarPath not found. Build the v1.1.0 jar first." -ForegroundColor Red
+        Write-Host "ERROR: expected $jarPath not found. Build the v1.1.1 jar first." -ForegroundColor Red
         exit 1
     }
     Get-ChildItem -LiteralPath $pluginsDir -Filter 'WavesRanks-*.jar' -File -ErrorAction SilentlyContinue |
@@ -180,6 +181,7 @@ Ensure-Jar
 $logA   = Join-Path $root 'smoke-console.log'
 $errA   = Join-Path $root 'smoke-stderr.log'
 $expA   = 'smoke-priorities.json.gz'
+$expUsers = 'smoke-users.json.gz'
 $uuidDream = 'e6135a83-d680-39d6-b4be-65a3d8bb97ad'
 
 $commandsA = @(
@@ -232,17 +234,19 @@ $commandsA = @(
     @(0,    'lp group owner info',                         1500, 12000),
     @(0,    'lp group tier_tester info',                   1500, 12000),
     @(0,    'ranks chat',                                  900,  8000),
+    @(0,    'lp export smoke-users',                       2000, 15000, $expUsers),
     @(2500, 'stop',                                       1200, 12000)
 )
 
 Invoke-Scenario -Label 'A (fresh install)' -LogPath $logA -ErrPath $errA -Commands $commandsA
 
-# Preserve scenario A's final files and the LuckPerms priority export before
-# scenario B wipes both plugin folders.
+# Preserve scenario A's final files and the LuckPerms priority and users
+# exports before scenario B wipes both plugin folders.
 foreach ($pair in @(
     @((Join-Path $wrDir 'tierlist.yml'),        (Join-Path $root 'smoke-tierlist-a.yml')),
     @((Join-Path $wrDir 'config.yml'),          (Join-Path $root 'smoke-config-a.yml')),
-    @((Join-Path $lpDir $expA),                 (Join-Path $root $expA))
+    @((Join-Path $lpDir $expA),                 (Join-Path $root $expA)),
+    @((Join-Path $lpDir $expUsers),             (Join-Path $root $expUsers))
 )) {
     if (Test-Path -LiteralPath $pair[0] -PathType Leaf) {
         Copy-Item -LiteralPath $pair[0] -Destination $pair[1] -Force

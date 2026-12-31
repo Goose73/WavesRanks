@@ -221,7 +221,10 @@ public final class TierSync implements Listener {
         sb.append(settings.prefixMode()).append('|')
                 .append(settings.priority()).append('|')
                 .append(settings.template()).append('|')
-                .append(settings.staffEnabled());
+                .append(settings.staffEnabled()).append('|')
+                .append(settings.tierSuffixEnabled()).append('|')
+                .append(settings.tierSuffixPriority()).append('|')
+                .append(settings.suffixTemplate());
         for (StaffTagConfig cfg : settings.staffConfigs()) {
             sb.append('|').append(cfg.tag().id()).append(':').append(cfg.label())
                     .append(':').append(cfg.hex()).append(':').append(cfg.priority())
@@ -347,11 +350,19 @@ public final class TierSync implements Listener {
         boolean prefixMode = !"suffix".equalsIgnoreCase(config.luckPermsMode());
         String template = prefixMode ? config.luckPermsPrefixFormat() : config.luckPermsSuffixFormat();
         return new Settings(prefixMode, config.luckPermsPriority(), template,
-                config.staffTagsEnabled(), config.staffTagConfigs());
+                config.staffTagsEnabled(), config.staffTagConfigs(),
+                config.staffTierSuffixEnabled(), config.staffTierSuffixPriority(),
+                config.luckPermsSuffixFormat());
     }
 
+    /**
+     * @param suffixTemplate always the configured {@code suffix-format}, used
+     *                       for the per-player staff tier suffix regardless of mode
+     */
     private record Settings(boolean prefixMode, int priority, String template,
-                            boolean staffEnabled, List<StaffTagConfig> staffConfigs) {
+                            boolean staffEnabled, List<StaffTagConfig> staffConfigs,
+                            boolean tierSuffixEnabled, int tierSuffixPriority,
+                            String suffixTemplate) {
     }
 
     /**
@@ -426,6 +437,8 @@ public final class TierSync implements Listener {
      */
     private CompletableFuture<Void> syncUsers(LuckPerms lp, Settings settings, Snapshot snapshot) {
         Set<String> staffGroups = validStaffGroups(settings);
+        // The 12 possible tier suffix texts, computed once for this sync run.
+        Set<String> tierSuffixTexts = buildTierSuffixTexts(settings.suffixTemplate());
         Set<String> names = new LinkedHashSet<>(snapshot.groups().keySet());
         names.addAll(snapshot.staff().keySet());
 
@@ -455,6 +468,24 @@ public final class TierSync implements Listener {
                         for (String staffGroup : staffForPlayer) {
                             user.data().add(InheritanceNode.builder(staffGroup).build());
                         }
+                        // Staffed players keep the staff tag as the prefix and
+                        // show their competitive tier after the name instead.
+                        // Only our own nodes (our priority + one of the 12 texts)
+                        // are cleared, so suffixes set by hand are left alone.
+                        user.data().clear(node -> node instanceof SuffixNode s
+                                && s.getPriority() == settings.tierSuffixPriority()
+                                && tierSuffixTexts.contains(s.getMetaValue()));
+                        // No suffix when the tag list is empty (cleanup pass),
+                        // the feature/mode says no, or the player has no real tier.
+                        if (!staffForPlayer.isEmpty()
+                                && settings.tierSuffixEnabled()
+                                && settings.prefixMode()
+                                && slug != null && !slug.isEmpty()) {
+                            Tier.parse(slug).ifPresent(tier -> user.data().add(SuffixNode.builder(
+                                    TierTagFormat.apply(settings.suffixTemplate(),
+                                            tier.hexColour(), tier.displayName()),
+                                    settings.tierSuffixPriority()).build()));
+                        }
                     }
                 }));
             } catch (Throwable t) {
@@ -462,6 +493,20 @@ public final class TierSync implements Listener {
             }
         }
         return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+    }
+
+    /**
+     * The 12 possible per-player tier suffix texts (one per {@link Tier}) for
+     * the configured suffix template - e.g. {@code " &r&#f2a0a0[Low F]"} with
+     * the default {@code suffix-format} {@code " &r&#{hex}[{tier}]} and Low F
+     * ({@code #f2a0a0}).
+     */
+    private static Set<String> buildTierSuffixTexts(String suffixTemplate) {
+        Set<String> texts = new HashSet<>();
+        for (Tier tier : Tier.values()) {
+            texts.add(TierTagFormat.apply(suffixTemplate, tier.hexColour(), tier.displayName()));
+        }
+        return Set.copyOf(texts);
     }
 
     // ------------------------------------------------------------- staff helpers

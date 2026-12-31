@@ -71,7 +71,17 @@ the tierlist itself.
   tags stay at 1000. LuckPerms shows one prefix per player and the highest priority wins,
   so a staff member keeps their competitive tier group (still on the tierlist, still
   `tier_<slug>` in LuckPerms) but their OWNER/ADMIN/STAFF/TIER TESTER tag is the one that
-  displays. That fixes the old problem where the tier tag replaced OWNER.
+  displays before their name. That fixes the old problem where the tier tag replaced OWNER.
+- **Both tags show (new in v1.1.1).** A staff-tagged player who is also on the tierlist
+  keeps their staff tag before the name and their competitive tier tag now shows *after*
+  the name too, as a LuckPerms suffix: `[OWNER] M5ives [Low F]`. The suffix only applies
+  to players with a staff tag from `/ranks tag set` who are on the tierlist, so plain
+  players are unchanged (tier tag as the prefix, no suffix). Remove the staff tag or take
+  them off the tierlist and the suffix goes away. It's prefix mode only (in suffix mode
+  the tier tag is already after the name, so the extra one is skipped) and it's controlled
+  by `luckperms.staff-tags.tier-suffix` (default `true`) at `tier-suffix-priority`
+  (default `1000`). Set it to `false` and `/ranks reload` if you don't want the tier after
+  the name.
 - `/ranks tag set` and `remove` sync LuckPerms straight away (async), and tags also sync
   on `/ranks reload` and when the player joins.
 
@@ -102,7 +112,9 @@ warning, and if a player is in two tiers the first one wins. When it saves, it w
 
 Other settings are in `plugins/WavesRanks/config.yml`: the S tier cap (`s-tier-max`),
 the menu title, all the messages (MiniMessage, with placeholders like `{player}`,
-`{tier}` and `{max}`), and the LuckPerms staff-tag block.
+`{tier}` and `{max}`), and the LuckPerms staff-tag block (including the two new v1.1.1
+keys `tier-suffix` and `tier-suffix-priority` that control the tier tag after a staff
+member's name, prefix mode only).
 
 ## Menu
 
@@ -133,6 +145,14 @@ are `tier_*`, staff-tag groups are the ones mapped in the config, and it only re
 staff groups from players it assigned them to via `/ranks tag set` (tracked in
 `staff-synced.yml`). It never touches other LuckPerms permissions, groups or metadata.
 
+New in v1.1.1: for a player who has a staff tag *and* is on the tierlist, the plugin also
+puts a suffix node on their LuckPerms user (not a group) so their competitive tier shows
+after the name as well: `[OWNER] M5ives [Low F]`. That suffix uses the tier's normal text
+from `suffix-format` at priority `tier-suffix-priority` (1000 by default). It's only added
+in prefix mode (in suffix mode the tier tags are already suffixes, so it's skipped), only
+for players with a plugin-managed staff tag, and it's removed again when the staff tag or
+the tierlist entry goes away.
+
 Config (`config.yml`):
 
 ```yaml
@@ -144,6 +164,8 @@ luckperms:
   suffix-format: " &r&#{hex}[{tier}]"
   staff-tags:
     enabled: true
+    tier-suffix: true              # new in 1.1.1: also show the tier tag after the name for staff
+    tier-suffix-priority: 1000     # new in 1.1.1: priority for that after-name suffix
     owner:
       label: "OWNER"
       colour: "#f5c542"
@@ -179,7 +201,7 @@ existing tags as wanted - just numbers in config.yml, then `/ranks reload`.
 
 ## Upgrading from v1.0.0
 
-Drop `WavesRanks-1.1.0.jar` in `plugins/` and delete the old jar, then restart. On first
+Drop `WavesRanks-1.1.1.jar` in `plugins/` and delete the old jar, then restart. On first
 start the plugin copies the old `config.yml` and `tierlist.yml` into
 `plugins/WavesRanks/backups/` as `config-v1.0.0-<stamp>.yml` and
 `tierlist-v1.0.0-<stamp>.yml` (once). Your existing config keeps working without edits;
@@ -202,7 +224,7 @@ Needs Java 21. From the repo root:
 .\gradlew.bat clean build
 ```
 
-That runs the JUnit tests and puts the jar in `build\libs\WavesRanks-1.1.0.jar`. It also
+That runs the JUnit tests and puts the jar in `build\libs\WavesRanks-1.1.1.jar`. It also
 copies the jar to `server\plugins\` if you keep a local test server there (that folder
 isn't in git, see `.gitignore`).
 
@@ -215,13 +237,14 @@ isn't in git, see `.gitignore`).
   upgrade from a v1.0.0 tierlist (`smoke-legacy-console.log`).
 - `powershell -ExecutionPolicy Bypass -File verify-smoke.ps1` checks both logs and prints
   PASS/FAIL for each thing (commands, messages, listings, saved file, LuckPerms groups,
-  legacy migration).
+  the new LuckPerms users-export suffix nodes for staff + tierlist players, legacy
+  migration).
 - `TESTING.md` has the full checklist, the in game checks, and the results of my last
   in game run.
 
-Last run: 88 JUnit tests pass, `verify-smoke.ps1` gave 100 passed / 0 failed / 0 warnings
-across the fresh-install and v1.0.0-upgrade scenarios, and the in game run in `TESTING.md`
-passed too.
+Last run: 89 JUnit tests pass, `verify-smoke.ps1` gave 107 passed / 0 failed / 0 warnings
+across the fresh-install and v1.0.0-upgrade scenarios (including the LuckPerms users export
+checking the staff-tag tier suffix), and the in game run in `TESTING.md` passed too.
 
 `tools\preview\render_preview.py` is a little Python script that renders the two preview
 images from a `tierlist.yml` (see `tools\preview\README.md`).

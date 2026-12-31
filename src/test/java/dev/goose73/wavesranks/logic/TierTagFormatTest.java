@@ -42,4 +42,20 @@ class TierTagFormatTest {
             assertTrue(tag.startsWith("&#" + tier.hexColour().substring(1) + "["), tier.name());
         }
     }
+
+    @Test
+    void everyTierProducesTheSuffixAppendedAfterStaffNames() {
+        // Staff tags show before the name, and the tier is appended after it as
+        // a suffix: [OWNER] M5ives [Low F]. Same template, suffix-format.
+        for (Tier tier : Tier.values()) {
+            String suffix = TierTagFormat.apply(" &r&#{hex}[{tier}]", tier.hexColour(), tier.displayName());
+            assertFalse(suffix.contains("{"), tier.name());
+            assertTrue(suffix.startsWith(" &r&#" + tier.hexColour().substring(1) + "["), tier.name());
+            assertTrue(suffix.endsWith("[" + tier.displayName() + "]"), tier.name());
+        }
+        assertEquals(" &r&#f2a0a0[Low F]",
+                TierTagFormat.apply(" &r&#{hex}[{tier}]", Tier.LOW_F.hexColour(), Tier.LOW_F.displayName()));
+        assertEquals(" &r&#a27ef5[S]",
+                TierTagFormat.apply(" &r&#{hex}[{tier}]", Tier.S.hexColour(), Tier.S.displayName()));
+    }
 }

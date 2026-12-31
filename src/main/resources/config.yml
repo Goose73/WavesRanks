@@ -23,6 +23,11 @@ luckperms:
   # exists, otherwise the group is created. Manage with /ranks tag set|remove|list.
   staff-tags:
     enabled: true
+    # When a staff-tagged player is also on the competitive tierlist, their tier
+    # tag is added after their name as a suffix so both tags show (prefix mode):
+    #   [OWNER] M5ives [Low F]
+    tier-suffix: true
+    tier-suffix-priority: 1000
     owner:
       label: "OWNER"
       colour: "#f5c542"

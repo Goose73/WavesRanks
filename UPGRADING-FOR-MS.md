@@ -1,20 +1,27 @@
-# Upgrading WavesRanks to 1.1.0
+# Upgrading WavesRanks to 1.1.1
 
-For MS, server owner. Short version: swap the jar, restart, move the old E players. Your
-rankings carry over.
+For MS, server owner. Short version: swap the jar, restart, move the old E players (only
+if you're coming from 1.0.0). Your rankings carry over.
+
+**Coming from 1.1.0?** Swap `WavesRanks-1.1.0.jar` for `WavesRanks-1.1.1.jar` and
+restart. That's the whole upgrade, your config and tierlist are untouched. The only new
+thing to know about is the staff-tag suffix note in section 4.
+
+**Coming from 1.0.0?** Do all the steps below.
 
 ## 1. Back up first
 
 Stop the server (or just swap the jar while it's running, but stopping is safer). Copy
 the whole `plugins/WavesRanks/` folder somewhere - `config.yml` and `tierlist.yml` are
-the two files that matter. The plugin also makes its own backup on first start of 1.1.0:
-it copies your old config and tierlist into `plugins/WavesRanks/backups/` as
-`config-v1.0.0-<stamp>.yml` and `tierlist-v1.0.0-<stamp>.yml`, once.
+the two files that matter. The plugin also makes its own backup on first start after
+upgrading from 1.0.0: it copies your old config and tierlist into
+`plugins/WavesRanks/backups/` as `config-v1.0.0-<stamp>.yml` and
+`tierlist-v1.0.0-<stamp>.yml`, once.
 
 ## 2. Swap the jar
 
-1. Drop `WavesRanks-1.1.0.jar` into `plugins/`.
-2. Delete the old `WavesRanks-1.0.0.jar` (otherwise you'll run both).
+1. Drop `WavesRanks-1.1.1.jar` into `plugins/`.
+2. Delete the old jar (`WavesRanks-1.0.0.jar` or `WavesRanks-1.1.0.jar`, otherwise you'll run both).
 3. Start the server again.
 
 Your config keeps working as-is - all the new settings have defaults, so you only need to
@@ -73,6 +80,17 @@ old problem where the tier tag replaced OWNER. If you have your own staff prefix
 lower priority than these, they might still lose - nudge the numbers in config.yml (keep
 staff tags above `luckperms.priority`) and `/ranks reload`.
 
+**Both tags show now (new in 1.1.1):** a staff-tagged player who is also on the tierlist
+keeps their staff tag before the name and their competitive tier tag now shows *after*
+the name too, as a LuckPerms suffix: `[OWNER] M5ives [Low F]`. The plugin adds that
+suffix on the player's LuckPerms user (not a group) at priority 1000 by default
+(`luckperms.staff-tags.tier-suffix-priority`), using the tier's normal suffix text from
+`luckperms.suffix-format`. It only applies in prefix mode (the default); in suffix mode
+the tier tags are already suffixes so it's skipped. It only applies to players with a
+staff tag from `/ranks tag set` who are on the tierlist, and removing the staff tag or
+taking them off the tierlist removes it. If you don't want the tier after the name, set
+`luckperms.staff-tags.tier-suffix: false` in config.yml then `/ranks reload`.
+
 **About `/lp user <name> parent remove tier_low_f`:** don't - the group name has
 underscores (`tier_low_f`, not `tierlowf`), and the plugin re-adds it on join and on
 reload anyway because the tierlist is the source of truth. To move or drop someone, use
@@ -93,7 +111,8 @@ plugin.yml, so remove it from any permissions setup you had.
 
 - `/ranks chat` shows 12 tiers including `Sub F` at the bottom, and no `High E` / `Low E` unless players are still sitting in them (grey, at the bottom).
 - `/ranks set <player> sub_f` works; `/ranks set <player> high_e` gives the unknown tier error.
-- `/ranks tag set <yourself> owner` (you're an op), then check chat: `[OWNER]` shows over your tier tag while your name is still on the tierlist.
+- `/ranks tag set <yourself> owner` (you're an op), then check chat: `[OWNER]` shows before your name while your name is still on the tierlist.
+- An owner/admin who is on the tierlist shows the staff tag before the name and the tier tag after it at the same time (`[OWNER] M5ives [Low F]` style), unless you've set `luckperms.staff-tags.tier-suffix: false`.
 - `/ranks tag list <player>` shows their tags and their competitive tier.
 - A non-op runs `/ranks set ...`: they get `Only server operators can change the tierlist or tags.`
 - Menu has 3 pages, page 3 shows Low F and Sub F.
